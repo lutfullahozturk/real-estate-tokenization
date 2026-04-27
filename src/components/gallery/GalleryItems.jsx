@@ -5,7 +5,7 @@ import Grid from '@mui/material/Grid';
 import Pagination from '@mui/material/TablePagination';
 import IconButton from '@mui/material/IconButton';
 import Chip from '@mui/material/Chip';
-import CloseIcon from '@mui/icons-material/Close';
+import { Close as CloseIcon } from '@mui/icons-material';
 import Dialog from '@mui/material/Dialog';
 import Stack from '@mui/material/Stack';
 import items from './nft.json';

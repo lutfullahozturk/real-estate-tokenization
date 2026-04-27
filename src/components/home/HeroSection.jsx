@@ -140,6 +140,7 @@ export default function HeroSection() {
 }
 
 function FeaturedCard({ prop, onSelect, active }) {
+  const navigate = useNavigate();
   return (
     <div style={{ position: 'relative', background: 'rgba(6,16,32,0.8)', backdropFilter: 'blur(24px)', border: '1px solid rgba(0,212,255,0.2)', overflow: 'hidden', animation: 'glowPulse 4s ease-in-out infinite' }}>
 

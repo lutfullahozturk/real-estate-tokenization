@@ -17,7 +17,7 @@ import ERC20Balance from './components/ERC20Balance';
 import Footer from './components/layout/Footer';
 import MainNavigation from './components/layout/Header/MainNavigation';
 import ParticleCanvas from './components/ui/ParticleCanvas';
-import PasskeyGate from './components/PasskeyGate';
+//import PasskeyGate from './components/PasskeyGate';
 
 import 'antd/dist/reset.css';
 
@@ -28,6 +28,7 @@ const App = () => {
     if (library) localStorage.setItem('connected', true);
   }, [library, account]);
 
+  console.log('Uygulama yüklendi!')
   return (
     <BrowserRouter>
         <ParticleCanvas />

@@ -11,29 +11,21 @@ export default defineConfig(({ command, mode }) => {
   return {
     plugins: [
       react({
-        jsxImportSource: 'react',
-        tsDecorators: true,
-        swcOptions: {
-          jsc: {
-            transform: {
-              react: { runtime: 'automatic' }
-            }
-          }
-        }
+        // React 18 JSX Runtime hatasını önleyen ayar
+        jsxRuntime: 'automatic',
       }),
       getPlugin()
     ],
 
     define: {
-      'process.env': {
-        VITE_DCL_DEFAULT_ENV: env.VITE_DCL_DEFAULT_ENV,
-        VITE_BASE_URL: env.VITE_BASE_URL
-      },
-      global: 'globalThis'
+      // Çevresel değişkenleri ve Web3 için global tanımlamaları yapıyoruz
+      'process.env': env,
+      'global': 'globalThis',
     },
 
     resolve: {
       alias: {
+        // Web3 & Node.js Polyfills (Cüzdan bağlantısı için kritik)
         crypto: 'crypto-browserify',
         stream: 'stream-browserify',
         buffer: 'buffer',
@@ -41,7 +33,13 @@ export default defineConfig(({ command, mode }) => {
         assert: 'assert',
         process: 'process/browser',
 
-        // project aliases
+        // Modül Çakışma Çözümleri
+        'react/jsx-runtime': 'react/jsx-runtime',
+        'prop-types': 'prop-types',
+        'react-is': 'react-is',
+        'hoist-non-react-statics': 'hoist-non-react-statics',
+
+        // Proje Klasör Aliasları
         assets: '/src/assets',
         components: '/src/components',
         containers: '/src/containers',
@@ -53,31 +51,52 @@ export default defineConfig(({ command, mode }) => {
     },
 
     optimizeDeps: {
+      // Burayı boşaltıyoruz veya siliyoruz. 
+      // Artık MUI paketlerini Vite'den saklamıyoruz.
+      exclude: [], 
+
       include: [
+        'react',
+        'react-dom',
         'buffer',
         'process',
-        'crypto-browserify',
-        'stream-browserify'
+        'ethers',
+        'react-moralis',
+        '@mui/material',
+        '@mui/system',
+        '@emotion/react',
+        '@emotion/styled',
+        '@mui/icons-material',
+        '@mui/material/utils' // Hatanın kaynağı olan kritik parça
       ],
-
       esbuildOptions: {
+        loader: { '.js': 'jsx' },
         define: { global: 'globalThis' },
         plugins: [
           NodeGlobalsPolyfillPlugin({ process: true, buffer: true }),
           NodeModulesPolyfillPlugin()
-        ]
+        ],
       }
     },
 
     build: {
       sourcemap: true,
+      commonjsOptions: {
+        include: [/node_modules/],
+        transformMixedEsModules: true
+      },
       rollupOptions: {
         plugins: [rollupNodePolyFill()]
       }
     },
 
-    ...(command === 'build'
-      ? { base: env.VITE_BASE_URL }
-      : undefined)
+    server: {
+      fs: {
+        // Üst klasörlerdeki dosyalara (node_modules vb.) erişim izni
+        allow: ['..']
+      }
+    },
+
+    base: command === 'build' ? env.VITE_BASE_URL : '/',
   };
 });

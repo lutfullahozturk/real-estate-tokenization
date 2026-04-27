@@ -185,9 +185,9 @@ const NetworkWalletProviders = ({ walletProvidersDialogOpen, handleWalletProvide
           style={{
             width:'100%', padding:'13px', borderRadius:8, border:'none', cursor: selected && !connecting ? 'pointer' : 'not-allowed',
             background: selected && !connecting ? 'linear-gradient(135deg,var(--bronze),var(--bronze-lt))' : 'rgba(255,255,255,0.04)',
-            color: selected && !connecting ? '#08070A' : '#2E2C38',
+            color: selected && !connecting ? '#c3bdd0' : '#bb6642',
             fontFamily:'Outfit,sans-serif', fontSize:13, fontWeight:700, letterSpacing:'.04em',
-            transition:'all .2s',
+            transition:'all .2s', opacity:1,
           }}>
           {connecting ? '⏳  Connecting…' : selected ? `Connect ${wallets.find(w=>w.id===selected)?.label}` : 'Select a wallet above'}
         </button>

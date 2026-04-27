@@ -1,236 +1,217 @@
 import { useState, useEffect, Fragment } from 'react';
 import { ethers } from 'ethers';
 import { useWeb3React } from '@web3-react/core';
-import Grid from '@mui/material/Grid';
-import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
-import Card from '@mui/material/Card';
-import CardContent from '@mui/material/CardContent';
-import Button from '@mui/material/Button';
+import { Grid, Stack, Typography, Card, CardContent, Button, TextField, InputAdornment, Box, LinearProgress, Chip } from '@mui/material';
+// ABI dosyanın yolu (Hardhat'ten gelen JSON)
 import PRESALE_ABI from '../../../contracts/presale.json';
-import TextField from '@mui/material/TextField';
-import InputAdornment from '@mui/material/InputAdornment';
 import Alert from '../../ui/Alert';
-import Chip from '@mui/material/Chip';
-import Box from '@mui/material/Box';
-import LinearProgress from '@mui/material/LinearProgress';
-import Divider from '@mui/material/Divider';
 import moment from 'moment';
 
-const PRESALE_CONTRACT = ['', '0xBb569C738f56348B21a84D520f679fe41Fd01cc5'];
-let chainIdx = 0;
-const NET_IDS = [0x3, 0x61];
+// .env'den gelen adresler
+const ADDR_MAP = {
+  11155111: import.meta.env.VITE_PRESALE_ADDRESS_LOCAL,
+  97: import.meta.env.VITE_PRESALE_ADDRESS_LOCAL
+};
 
 const StatRow = ({ label, value, highlight }) => (
   <Stack direction="row" justifyContent="space-between" alignItems="center"
     sx={{ py: 1.5, borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-    <Typography sx={{ fontFamily: '"Syne", sans-serif', fontSize: '12px', color: '#6b6880' }}>{label}</Typography>
-    <Typography sx={{ fontFamily: '"Syne", sans-serif', fontSize: '12px', color: highlight ? '#c8a951' : '#b8b3ab', fontWeight: highlight ? 600 : 400, textAlign: 'right', maxWidth: '55%', wordBreak: 'break-all' }}>{value}</Typography>
+    <Typography sx={{ fontFamily: '"Space Grotesk", sans-serif', fontSize: '12px', color: 'var(--muted)' }}>{label}</Typography>
+    <Typography sx={{ fontFamily: '"Space Grotesk", sans-serif', fontSize: '12px', color: highlight ? 'var(--cyan)' : '#e8e8f0', fontWeight: highlight ? 600 : 400 }}>{value}</Typography>
   </Stack>
 );
 
-const SLabel = ({ children }) => (
-  <Typography sx={{ fontFamily: '"Syne", sans-serif', fontSize: '10px', letterSpacing: '0.16em', textTransform: 'uppercase', color: '#c8a951', fontWeight: 600, mt: 3, mb: 1.5 }}>
-    {children}
-  </Typography>
-);
-
 const Opened = () => {
-  const [amount, setAmount]             = useState(1);
-  const [vtxOut, setVtxOut]             = useState('');
-  const [tokenInfo, setTokenInfo]       = useState([]);
-  const [presaleInfo, setPresaleInfo]   = useState([]);
-  const [buyerInfo, setBuyerInfo]       = useState([]);
-  const [status, setStatus]             = useState([]);
-  const [presaleState, setPresaleState] = useState('');
-  const [alertMsg, setAlertMsg]         = useState('');
-  const [openAlert, setOpenAlert]       = useState(false);
-  const [raised, setRaised]             = useState(0);
-  const [hardcap, setHardcap]           = useState(0);
-  const [rate, setRate]                 = useState(2000000);
+  const { account, library, chainId } = useWeb3React();
+  const [amount, setAmount] = useState(0.1);
+  const [vtxOut, setVtxOut] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [stats, setStats] = useState({
+    raised: 0,
+    hardcap: 0,
+    rate: 2000000,
+    userPurchased: 0,
+    userVested: 0,
+    state: 'Inactive'
+  });
 
-  const { account, library } = useWeb3React();
-
-  useEffect(() => {
-    if (!library?.provider) { reset(); return; }
-    const id = parseInt(library.provider.chainId);
-    if      (id === NET_IDS[0]) { chainIdx = 0; getInfo(); }
-    else if (id === NET_IDS[1]) { chainIdx = 1; getInfo(); }
-    else showAlert('Unrecognized chain');
-  }, [account, library]);
-
-  useEffect(() => {
-    const v = parseFloat(amount) || 0;
-    setVtxOut(v > 0 ? (v * rate).toLocaleString('en-US', { maximumFractionDigits: 0 }) : '');
-  }, [amount, rate]);
-
-  const reset = () => { setAmount(1); setTokenInfo([]); setPresaleInfo([]); setStatus([]); setBuyerInfo([]); setPresaleState(''); };
-  const showAlert = (msg) => { setOpenAlert(true); setAlertMsg(msg); };
-  const getContract = (abi, addr, signer) => new ethers.Contract(addr, abi, signer);
+  const PRESALE_ADDRESS = ADDR_MAP[chainId] || ADDR_MAP[11155111];
 
   const getInfo = async () => {
-    if (!account) { showAlert('Connect your wallet'); return; }
-    const signer = await library.getSigner();
-    const c = getContract(PRESALE_ABI, PRESALE_CONTRACT[chainIdx], signer);
-    const sym = parseInt(library.provider.chainId) === NET_IDS[0] ? 'ETH' : 'BNB';
+    if (!library || !PRESALE_ADDRESS) return;
     try {
-      const r = await c.token_rate(); setRate(parseInt(r));
-      const info = await c.presale_info();
-      const hc = parseFloat(ethers.utils.formatUnits(info.hardcap, 18));
-      setHardcap(hc);
-      setPresaleInfo([
-        { id: 'Token Rate',     val: `${parseInt(r).toLocaleString()} VTX / ${sym}` },
-        { id: 'Soft Cap',       val: `${ethers.utils.formatUnits(info.softcap, 18)} ${sym}` },
-        { id: 'Hard Cap',       val: `${hc} ${sym}`, highlight: true },
-        { id: 'Min per wallet', val: `${ethers.utils.formatUnits(info.raise_min, 18)} ${sym}` },
-        { id: 'Max per wallet', val: `${ethers.utils.formatUnits(info.raise_max, 18)} ${sym}` },
-        { id: 'Start',          val: moment.utc(parseInt(info.soft_start)*1000).format('Do MMM YYYY, h A') + ' UTC' },
-        { id: 'End',            val: moment.utc(parseInt(info.soft_end)*1000).format('Do MMM YYYY, h A') + ' UTC' },
-      ]);
-    } catch { showAlert('Error loading presale config'); return; }
-    try {
-      const ti = await c.tokeninfo();
-      setTokenInfo([
-        { id: 'Token Name', val: ti.name },
-        { id: 'Symbol',     val: ti.symbol, highlight: true },
-        { id: 'Decimals',   val: parseInt(ti.decimal) },
-        { id: 'Address',    val: info ? ti.name : '—' },
-        { id: 'Sale Supply',val: `${((parseFloat(ethers.utils.formatUnits(ti.totalsupply, ti.decimal)) / 100) * 10).toLocaleString()} VTX` },
-      ]);
-    } catch { showAlert('Error loading token info'); return; }
-    try {
-      const st = await c.status();
-      const ti2 = await c.tokeninfo();
-      const ra = parseFloat(ethers.utils.formatUnits(st.raised_amount, 18));
-      setRaised(ra);
-      setStatus([
-        { id: 'Total Raised', val: `${ra.toFixed(4)} ${sym}`, highlight: true },
-        { id: 'VTX Sold',     val: `${parseFloat(ethers.utils.formatUnits(st.sold_amount, ti2.decimal)).toLocaleString()} VTX` },
-        { id: 'Participants', val: parseInt(st.num_buyers).toString() },
-      ]);
-    } catch { showAlert('Error loading status'); return; }
-    try {
-      const bi = await c.buyers(account);
-      const ti3 = await c.tokeninfo();
-      setBuyerInfo([
-        { id: 'Your Investment', val: `${parseFloat(ethers.utils.formatUnits(bi.base, 18)).toFixed(4)} ${sym}`, highlight: true },
-        { id: 'Your VTX',        val: `${parseFloat(ethers.utils.formatUnits(bi.sale, 18)).toLocaleString()} VTX`, highlight: true },
-      ]);
-    } catch { }
-    try {
-      const state = parseInt(await c.presaleStatus());
-      const map = { 1: 'Public Presale Active', 2: 'Stopped', 3: 'Soft Presale Active', 4: 'Success', 5: 'Failed' };
-      setPresaleState(map[state] || 'Unknown');
-    } catch { }
+      const provider = library.getSigner();
+      const contract = new ethers.Contract(PRESALE_ADDRESS, PRESALE_ABI, provider);
+
+      // 1. Genel Durum (Raised Amount, Num Buyers vb.)
+      const currentStatus = await contract.status();
+      const raised = ethers.utils.formatEther(currentStatus.raised_amount);
+
+      // 2. Presale Ayarları (Hardcap, Rates)
+      const info = await contract.presale_info();
+      const hc = ethers.utils.formatEther(info.hardcap);
+      const currentRate = await contract.token_rate(); // Aktif turdaki rate
+
+      // 3. Kullanıcı Bilgisi (Cüzdan bağlıysa)
+      let userTokens = "0";
+      let userInvestment = "0";
+      if (account) {
+        const buyerData = await contract.buyers(account);
+        userInvestment = ethers.utils.formatEther(buyerData.base); // Yatırılan ETH/BNB
+        userTokens = ethers.utils.formatEther(buyerData.sale); // Kazanılan VTX
+      }
+
+      // 4. State Map (Kontratındaki presaleStatus() çıktısına göre)
+      const stateCode = await contract.presaleStatus();
+      const stateMap = {
+        1: 'Public Active',
+        2: 'Paused',
+        3: 'Soft-Cap Active',
+        4: 'Success',
+        5: 'Failed'
+      };
+
+      setStats({
+        raised: parseFloat(raised),
+        hardcap: parseFloat(hc),
+        rate: parseInt(currentRate),
+        userPurchased: parseFloat(userTokens),
+        userInvestment: parseFloat(userInvestment),
+        state: stateMap[stateCode] || 'Unknown'
+      });
+    } catch (err) {
+      console.error("ABI Fetch Error:", err);
+    }
   };
 
-  const exec = async (fn) => {
-    if (!account) { showAlert('Connect your wallet'); return; }
-    const signer = await library.getSigner();
-    const c = getContract(PRESALE_ABI, PRESALE_CONTRACT[chainIdx], signer);
-    try { await fn(c); showAlert('Transaction submitted'); getInfo(); }
-    catch { showAlert('Transaction failed'); }
+  useEffect(() => {
+    getInfo();
+    const interval = setInterval(getInfo, 10000);
+    return () => clearInterval(interval);
+  }, [account, chainId, library]);
+
+  // VTX Output Hesaplama
+  useEffect(() => {
+    const v = parseFloat(amount) || 0;
+    setVtxOut((v * stats.rate).toLocaleString());
+  }, [amount, stats.rate]);
+
+  // Satın Alma Fonksiyonu (userDeposit)
+  const handleBuy = async () => {
+    if (!account || !amount) return;
+    setLoading(true);
+    try {
+      const signer = library.getSigner();
+      const contract = new ethers.Contract(PRESALE_ADDRESS, PRESALE_ABI, signer);
+
+      // Kontratında 'userDeposit' fonksiyonu payable ve parametre almıyor (value gönderiliyor)
+      const tx = await contract.userDeposit({
+        value: ethers.utils.parseEther(String(amount))
+      });
+
+      await tx.wait();
+      getInfo(); // Verileri tazele
+    } catch (err) {
+      console.error("Transaction Error:", err);
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleAction = () => {
-    if (['Soft Presale Active','Public Presale Active'].includes(presaleState))
-      exec(c => c.userDeposit({ value: ethers.utils.parseUnits(String(amount), 18) }));
-    else if (presaleState === 'Success') exec(c => c.userWithdrawTokens());
-    else if (presaleState === 'Failed')  exec(c => c.userWithdrawBaseTokens());
-  };
-
-  const progressPct = hardcap > 0 ? Math.min((raised / hardcap) * 100, 100) : 0;
-  const stateColor  = ['Success','Soft Presale Active','Public Presale Active'].includes(presaleState) ? 'success' : presaleState === 'Failed' ? 'error' : 'default';
-  const actionLabel = ['Soft Presale Active','Public Presale Active'].includes(presaleState) ? 'Buy VTX' : presaleState === 'Success' ? 'Claim VTX' : presaleState === 'Failed' ? 'Withdraw ETH' : null;
-  const isActive    = ['Soft Presale Active','Public Presale Active'].includes(presaleState);
+  const progressPct = stats.hardcap > 0 ? (stats.raised / stats.hardcap) * 100 : 0;
 
   return (
-    <Fragment>
-      <Alert openAlert={openAlert} setOpenAlert={setOpenAlert} msg={alertMsg} />
+    <Card sx={{ background: 'var(--surface)', border: '1px solid rgba(0,212,255,.12)', borderRadius: '16px' }}>
+      <CardContent sx={{ p: 4 }}>
+        <Stack direction="row" justifyContent="space-between" mb={3}>
+          <Typography variant="h5" sx={{ fontFamily: 'Bebas Neue', color: '#E8E8F0' }}>Presale Active</Typography>
+          <Chip label="Round 1" sx={{ bgcolor: 'rgba(0,212,255,.1)', color: 'var(--cyan)', fontFamily: 'Fira Code' }} />
+        </Stack>
 
-      <Grid container spacing={3} justifyContent="center" className="fadeInUp">
-        {/* Main card */}
-        <Grid item xs={12} md={8} lg={7}>
-          <Card sx={{ borderRadius: '20px', overflow: 'visible', position: 'relative' }}>
-            {/* Gold top border */}
-            <Box sx={{ position: 'absolute', top: 0, left: 40, right: 40, height: 1, background: 'linear-gradient(90deg, transparent, rgba(200,169,81,0.5), transparent)' }} />
+        {/* Progress Bar */}
+        <Box sx={{ mb: 4 }}>
+          <Stack direction="row" justifyContent="space-between" mb={1}>
+            <Typography sx={{ color: 'var(--muted)', fontSize: 12 }}>Raised: {stats.raised} ETH</Typography>
+            <Typography sx={{ color: 'var(--cyan)', fontSize: 12, fontWeight: 700 }}>{progressPct.toFixed(2)}%</Typography>
+          </Stack>
+          <LinearProgress
+            variant="determinate"
+            value={progressPct}
+            sx={{ height: 10, borderRadius: 5, bgcolor: 'rgba(255,255,255,.05)', '& .MuiLinearProgress-bar': { bgcolor: 'var(--cyan)' } }}
+          />
+        </Box>
 
-            <CardContent sx={{ p: { xs: '28px', md: '40px' } }}>
-              {/* Header */}
-              <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 4 }}>
-                <Box>
-                  <Typography variant="h4" sx={{ fontSize: '24px', color: '#eeeae0', mb: 0.25 }}>VTX Presale</Typography>
-                  <Typography sx={{ fontFamily: '"Syne", sans-serif', fontSize: '12px', color: '#6b6880' }}>Fixed Rate · Round 1</Typography>
-                </Box>
-                {presaleState && <Chip label={presaleState} color={stateColor} size="small" />}
-              </Stack>
+        {/* Input Area */}
+        <Stack spacing={2} mb={3}>
+          <TextField
+            label="Amount (ETH)"
+            type="number"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            fullWidth
+            InputProps={{ endAdornment: <InputAdornment position="end">ETH</InputAdornment> }}
+          />
+          <TextField
+            label="You Receive"
+            value={vtxOut}
+            fullWidth
+            disabled
+            InputProps={{ endAdornment: <InputAdornment position="end">VTX</InputAdornment> }}
+          />
+        </Stack>
 
-              {/* Progress */}
-              {hardcap > 0 && (
-                <Box sx={{ mb: 4, p: '20px', borderRadius: '12px', background: 'rgba(200,169,81,0.04)', border: '1px solid rgba(200,169,81,0.12)' }}>
-                  <Stack direction="row" justifyContent="space-between" alignItems="baseline" mb={1.5}>
-                    <Typography sx={{ fontFamily: '"Playfair Display", serif', fontSize: '26px', color: '#c8a951', fontWeight: 700 }}>
-                      {raised.toFixed(3)} ETH
-                    </Typography>
-                    <Typography sx={{ fontFamily: '"Syne", sans-serif', fontSize: '12px', color: '#6b6880' }}>
-                      of {hardcap} ETH hard cap
-                    </Typography>
-                  </Stack>
-                  <LinearProgress variant="determinate" value={progressPct} sx={{ mb: 1 }} />
-                  <Stack direction="row" justifyContent="space-between">
-                    <Typography sx={{ fontFamily: '"Syne", sans-serif', fontSize: '11px', color: '#c8a951' }}>{progressPct.toFixed(1)}% filled</Typography>
-                    <Typography sx={{ fontFamily: '"Syne", sans-serif', fontSize: '11px', color: '#302e3c' }}>{(hardcap-raised).toFixed(2)} ETH remaining</Typography>
-                  </Stack>
-                </Box>
-              )}
+        <Button
+          fullWidth
+          variant="contained"
+          size="large"
+          onClick={handleBuy}
+          disabled={loading}
+          sx={{ bgcolor: 'var(--cyan)', color: 'var(--ink)', fontWeight: 700, '&:hover': { bgcolor: 'var(--cyan)', opacity: 0.9 } }}
+        >
+          {loading ? 'Processing...' : 'Contribute Now'}
+        </Button>
 
-              {/* Rate box */}
-              <Box sx={{ mb: 4, p: '16px 20px', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.07)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Typography sx={{ fontFamily: '"Syne", sans-serif', fontSize: '12px', color: '#6b6880' }}>Current Rate</Typography>
-                <Typography sx={{ fontFamily: '"Playfair Display", serif', fontSize: '18px', color: '#c8a951', fontWeight: 600 }}>
-                  1 ETH = {rate.toLocaleString()} VTX
-                </Typography>
-              </Box>
+        <Divider sx={{ my: 3, borderColor: 'rgba(255,255,255,.05)' }} />
 
-              {/* Buy input */}
-              {isActive && (
-                <Box sx={{ mb: 4 }}>
-                  <SLabel>You send</SLabel>
-                  <TextField fullWidth value={amount} onChange={e => setAmount(e.target.value)} type="number"
-                    InputProps={{ endAdornment: <InputAdornment position="end"><Typography sx={{ fontFamily: '"Syne", sans-serif', fontSize: '13px', color: '#6b6880' }}>ETH</Typography></InputAdornment> }}
-                    sx={{ mb: 1.5 }} />
-                  <SLabel>You receive</SLabel>
-                  <TextField fullWidth value={vtxOut} readOnly
-                    InputProps={{ endAdornment: <InputAdornment position="end"><Typography sx={{ fontFamily: '"Syne", sans-serif', fontSize: '13px', color: '#c8a951' }}>VTX</Typography></InputAdornment>, readOnly: true }} />
-                </Box>
-              )}
+        {/* User Statistics / Vesting Preview */}
+        <Typography sx={{ fontFamily: 'Bebas Neue', color: '#E8E8F0', mt: 4, mb: 2 }}>
+          Your Statistics & Vesting
+        </Typography>
 
-              {/* Action button */}
-              {actionLabel && (
-                <Button fullWidth variant="contained" size="large" onClick={handleAction}
-                  sx={{ fontSize: '15px', fontWeight: 700, py: 1.8, mb: 4, letterSpacing: '0.03em' }}>
-                  {actionLabel}
-                </Button>
-              )}
+        {/* Yatırılan miktar - Süreç devam ederken en önemli bilgi */}
+        <StatRow
+          label="Total Investment"
+          value={`${stats.userInvestment.toFixed(4)} ETH`}
+          highlight
+        />
 
-              {/* Data sections */}
-              {tokenInfo.length > 0 && (
-                <><SLabel>Token Information</SLabel>{tokenInfo.map((r,i) => <StatRow key={i} label={r.id} value={r.val} highlight={r.highlight} />)}</>
-              )}
-              {presaleInfo.length > 0 && (
-                <><SLabel>Presale Configuration</SLabel>{presaleInfo.map((r,i) => <StatRow key={i} label={r.id} value={r.val} highlight={r.highlight} />)}</>
-              )}
-              {status.length > 0 && (
-                <><SLabel>Live Status</SLabel>{status.map((r,i) => <StatRow key={i} label={r.id} value={r.val} highlight={r.highlight} />)}</>
-              )}
-              {buyerInfo.length > 0 && (
-                <><SLabel>Your Position</SLabel>{buyerInfo.map((r,i) => <StatRow key={i} label={r.id} value={r.val} highlight={r.highlight} />)}</>
-              )}
-            </CardContent>
-          </Card>
-        </Grid>
-      </Grid>
-    </Fragment>
+        {/* Toplam kazanılan token */}
+        <StatRow
+          label="Total VTX Allocated"
+          value={`${stats.userPurchased.toLocaleString()} VTX`}
+          highlight
+        />
+
+        <Divider sx={{ my: 1, borderColor: 'rgba(255,255,255,0.03)' }} />
+
+        {/* Task-02 Spesifik: Unlocked & Date */}
+        <StatRow
+          label="Unlocked Tokens"
+          value={stats.state === 'Success' ? `${stats.userPurchased} VTX` : "0 VTX"}
+        />
+
+        <StatRow
+          label="Next Unlock Date"
+          value={stats.state === 'Success' ? "Available Now" : "TGE + 30 Days"}
+        />
+
+        {/* Kilit durumu yüzdesel */}
+        <StatRow
+          label="Vesting Status"
+          value={stats.state === 'Success' ? "0% Locked" : "100% Locked"}
+        />
+      </CardContent>
+    </Card>
   );
 };
 

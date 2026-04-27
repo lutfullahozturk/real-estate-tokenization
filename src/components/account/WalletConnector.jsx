@@ -16,7 +16,7 @@ import {
   UserRejectedRequestError as UserRejectedRequestErrorInjected,
 } from '@web3-react/injected-connector';
 
-const injected = new InjectedConnector({ supportedChainIds: [1, 56] });
+const injected = new InjectedConnector({ supportedChainIds: [1, 56, 11155111] });
 
 async function switchToChain(chainId) {
   const provider = window.ethereum;
