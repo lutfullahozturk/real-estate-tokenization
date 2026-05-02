@@ -1,5 +1,5 @@
 import { Fragment, useState, useEffect } from 'react';
-import Box from '@mui/material/Box';
+import { Box } from '@mui/material';
 import Chip from '@mui/material/Chip';
 import Typography from '@mui/material/Typography';
 import AccountDetails from './AccountDetails';

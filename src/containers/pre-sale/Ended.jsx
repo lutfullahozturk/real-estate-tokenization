@@ -1,7 +1,7 @@
 import { Fragment } from 'react';
 import Typography from '@mui/material/Typography';
 import Container from '@mui/material/Container';
-import Box from '@mui/material/Box';
+import { Box } from '@mui/material';
 import Ended from 'components/pre-sale/PhaseI/Ended';
 
 export default function PreSale() {

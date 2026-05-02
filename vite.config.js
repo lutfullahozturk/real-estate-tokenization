@@ -1,102 +1,41 @@
-import { defineConfig, loadEnv } from 'vite';
-import react from '@vitejs/plugin-react-swc';
-import { getPlugin } from 'react-devforge';
-import rollupNodePolyFill from 'rollup-plugin-polyfill-node';
-import { NodeGlobalsPolyfillPlugin } from '@esbuild-plugins/node-globals-polyfill';
-import { NodeModulesPolyfillPlugin } from '@esbuild-plugins/node-modules-polyfill';
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react'; // SWC yerine standart plugin'e geçtik
+import { nodePolyfills } from 'vite-plugin-node-polyfills';
+import path from 'path';
 
-export default defineConfig(({ command, mode }) => {
-  const env = loadEnv(mode, process.cwd());
-
-  return {
-    plugins: [
-      react({
-        // React 18 JSX Runtime hatasını önleyen ayar
-        jsxRuntime: 'automatic',
-      }),
-      getPlugin()
-    ],
-
-    define: {
-      // Çevresel değişkenleri ve Web3 için global tanımlamaları yapıyoruz
-      'process.env': env,
-      'global': 'globalThis',
-    },
-
-    resolve: {
-      alias: {
-        // Web3 & Node.js Polyfills (Cüzdan bağlantısı için kritik)
-        crypto: 'crypto-browserify',
-        stream: 'stream-browserify',
-        buffer: 'buffer',
-        util: 'util',
-        assert: 'assert',
-        process: 'process/browser',
-
-        // Modül Çakışma Çözümleri
-        'react/jsx-runtime': 'react/jsx-runtime',
-        'prop-types': 'prop-types',
-        'react-is': 'react-is',
-        'hoist-non-react-statics': 'hoist-non-react-statics',
-
-        // Proje Klasör Aliasları
-        assets: '/src/assets',
-        components: '/src/components',
-        containers: '/src/containers',
-        contracts: '/src/contracts',
-        helpers: '/src/helpers',
-        hooks: '/src/hooks',
-        providers: '/src/providers'
-      }
-    },
-
-    optimizeDeps: {
-      // Burayı boşaltıyoruz veya siliyoruz. 
-      // Artık MUI paketlerini Vite'den saklamıyoruz.
-      exclude: [], 
-
-      include: [
-        'react',
-        'react-dom',
-        'buffer',
-        'process',
-        'ethers',
-        'react-moralis',
-        '@mui/material',
-        '@mui/system',
-        '@emotion/react',
-        '@emotion/styled',
-        '@mui/icons-material',
-        '@mui/material/utils' // Hatanın kaynağı olan kritik parça
-      ],
-      esbuildOptions: {
-        loader: { '.js': 'jsx' },
-        define: { global: 'globalThis' },
-        plugins: [
-          NodeGlobalsPolyfillPlugin({ process: true, buffer: true }),
-          NodeModulesPolyfillPlugin()
-        ],
-      }
-    },
-
-    build: {
-      sourcemap: true,
-      commonjsOptions: {
-        include: [/node_modules/],
-        transformMixedEsModules: true
+export default defineConfig({
+  plugins: [
+    react({
+      // React 17 desteği için kritik ayar
+      jsxRuntime: 'classic', 
+    }),
+    nodePolyfills({
+      globals: {
+        Buffer: true,
+        global: true,
+        process: true,
       },
-      rollupOptions: {
-        plugins: [rollupNodePolyFill()]
-      }
+    }),
+  ],
+  resolve: {
+    alias: {
+      'hooks': path.resolve(__dirname, './src/hooks'),
+      'helpers': path.resolve(__dirname, './src/helpers'),
+      'providers': path.resolve(__dirname, './src/providers'),
+      'components': path.resolve(__dirname, './src/components'),
+      'assets': path.resolve(__dirname, './src/assets'),
     },
-
-    server: {
-      fs: {
-        // Üst klasörlerdeki dosyalara (node_modules vb.) erişim izni
-        allow: ['..']
-      }
-    },
-
-    base: command === 'build' ? env.VITE_BASE_URL : '/',
-  };
+  },
+  server: {
+    port: 5173,
+  },
+  // Bağımlılık çakışmalarını önlemek için taramayı optimize et
+  optimizeDeps: {
+    include: [
+      'react-moralis',
+      'moralis-v1',
+      '@mui/material',
+      'ethers'
+    ]
+  }
 });

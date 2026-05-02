@@ -1,6 +1,6 @@
 import moment from 'moment';
 import Typography from '@mui/material/Typography';
-import Box from '@mui/material/Box';
+import { Box } from '@mui/material';
 
 const CountingDown = ({ counter, opensIn }) => {
   return (

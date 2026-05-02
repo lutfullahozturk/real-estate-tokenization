@@ -1,47 +1,60 @@
 import React from 'react';
-import { createRoot } from 'react-dom/client';
+window.React = React;
+import ReactDOM from 'react-dom';
 import App from './App';
 import './index.css';
-
-// 1. Web3 ve Sağlayıcılar (Providers)
 import { MoralisDappProvider } from './providers/MoralisDappProvider/MoralisDappProvider';
+import CssBaseline from '@mui/material/CssBaseline';
+import { createTheme, ThemeProvider } from '@mui/material/styles';
 import { Web3ReactProvider } from '@web3-react/core';
-import { providers } from 'ethers';
+import { ethers } from 'ethers';
 import { MoralisProvider } from 'react-moralis';
 
-// 2. MUI Temelleri (Önce bunları import ediyoruz ki sistem ayağa kalksın)
-import CssBaseline from '@mui/material/CssBaseline';
-import ThemeProvider from '@mui/material/styles/ThemeProvider';
-import createTheme from '@mui/material/styles/createTheme';
+const APP_ID = import.meta.env.VITE_MORALIS_APP_ID || '';
+const SERVER_URL = import.meta.env.VITE_MORALIS_SERVER_URL || '';
 
-// 3. Tema Ayarları (Opsiyonel ama projenin patlamaması için tanımlamak iyidir)
 const theme = createTheme({
   palette: {
-    mode: 'dark', // veya 'light'
+    mode: 'dark',
+    background: { default: '#020309', paper: '#060B14' },
+    primary:    { main: '#00D4FF' },
+    secondary:  { main: '#7B61FF' },
+    success:    { main: '#00FF88' },
+    error:      { main: '#FF4444' },
+    text:       { primary: '#E8F4FF', secondary: '#4A7A9B' },
+    divider:    'rgba(0,212,255,0.08)',
+  },
+  typography: {
+    fontFamily: "'Rajdhani', sans-serif",
+  },
+  shape: { borderRadius: 0 },
+  components: {
+    MuiCssBaseline: { styleOverrides: '' },
+    MuiButton: {
+      styleOverrides: {
+        root: { fontFamily: "'Orbitron', monospace", fontWeight: 700, letterSpacing: '.15em', textTransform: 'uppercase', borderRadius: 0 },
+      },
+    },
   },
 });
 
 const getLibrary = (provider) => {
-  const library = new providers.Web3Provider(provider);
-  library.pollingInterval = 12000;
-  return library;
+  const lib = new ethers.providers.Web3Provider(provider);
+  lib.pollingInterval = 12000;
+  return lib;
 };
 
-const container = document.getElementById('root');
-const root = createRoot(container);
-
-root.render(
-  <React.StrictMode>
-    <MoralisProvider initializeOnMount={false}>
-      <Web3ReactProvider getLibrary={getLibrary}>
-        <MoralisDappProvider>
-          {/* 4. En dışta MUI ThemeProvider ve CssBaseline olmalı */}
-          <ThemeProvider theme={theme}>
-            <CssBaseline />
-            <App />
-          </ThemeProvider>
-        </MoralisDappProvider>
-      </Web3ReactProvider>
-    </MoralisProvider>
-  </React.StrictMode>
+const Application = () => (
+  <MoralisProvider appId={APP_ID} serverUrl={SERVER_URL} initializeOnMount={!!(APP_ID && SERVER_URL)}>
+    <Web3ReactProvider getLibrary={getLibrary}>
+      <MoralisDappProvider>
+        <ThemeProvider theme={theme}>
+          <CssBaseline/>
+          <App/>
+        </ThemeProvider>
+      </MoralisDappProvider>
+    </Web3ReactProvider>
+  </MoralisProvider>
 );
+
+ReactDOM.render(<Application/>, document.getElementById('root'));

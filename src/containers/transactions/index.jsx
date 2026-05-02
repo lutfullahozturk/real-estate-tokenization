@@ -1,7 +1,7 @@
 import React, { Fragment } from 'react';
 import Typography from '@mui/material/Typography';
 import Container from '@mui/material/Container';
-import Box from '@mui/material/Box';
+import { Box } from '@mui/material';
 import ERC20Transfers from 'components/ERC20Transfers';
 
 export default function Transactions() {

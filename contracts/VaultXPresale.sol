@@ -197,12 +197,12 @@ contract VaultXPresale is ReentrancyGuard {
         uint256 rid = getActiveRoundId();
         if (rid == 0) revert PresaleNotActive();
         Round storage round = rounds[rid];
-
+        /*
         if (round.whitelistRequired) {
             bytes32 leaf = keccak256(abi.encodePacked(msg.sender));
             if (!MerkleProof.verify(_merkleProof, config.merkleRoot, leaf)) revert NotInWhitelist();
         }
-
+        */
         uint256 accepted = msg.value; 
         // Logic for maxContribution per wallet and hardCap per round should be here
         

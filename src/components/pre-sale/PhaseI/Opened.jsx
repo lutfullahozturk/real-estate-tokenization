@@ -10,7 +10,8 @@ import moment from 'moment';
 // .env'den gelen adresler
 const ADDR_MAP = {
   11155111: import.meta.env.VITE_PRESALE_ADDRESS_LOCAL,
-  97: import.meta.env.VITE_PRESALE_ADDRESS_LOCAL
+  97: import.meta.env.VITE_PRESALE_ADDRESS_LOCAL,
+  31337: import.meta.env.VITE_PRESALE_ADDRESS_LOCAL
 };
 
 const StatRow = ({ label, value, highlight }) => (
@@ -35,13 +36,24 @@ const Opened = () => {
     state: 'Inactive'
   });
 
-  const PRESALE_ADDRESS = ADDR_MAP[chainId] || ADDR_MAP[11155111];
+  // Konsola yazdırıp kontrol edelim (F12'den bak)
+  useEffect(() => {
+    console.log("Cüzdan ChainID:", chainId);
+    console.log("Kullanılan Adres:", ADDR_MAP[chainId] || "Adres Bulunamadı");
+  }, [chainId]);
+
+  const PRESALE_ADDRESS = useMemo(() => {
+    if (chainId === 31337) return import.meta.env.VITE_PRESALE_ADDRESS_LOCAL;
+    if (chainId === 11155111) return import.meta.env.VITE_PRESALE_ADDRESS_SEPOLIA;
+    // Hiçbiri değilse local'e zorla (Test aşamasında olduğun için)
+    return import.meta.env.VITE_PRESALE_ADDRESS_LOCAL;
+  }, [chainId]);
 
   const getInfo = async () => {
     if (!library || !PRESALE_ADDRESS) return;
     try {
       const provider = library.getSigner();
-      const contract = new ethers.Contract(PRESALE_ADDRESS, PRESALE_ABI, provider);
+      const contract = new ethers.Contract(PRESALE_ADDRESS, PRESALE_ABI.abi || PRESALE_ABI, provider);
 
       // 1. Genel Durum (Raised Amount, Num Buyers vb.)
       const currentStatus = await contract.status();
@@ -96,7 +108,7 @@ const Opened = () => {
     setVtxOut((v * stats.rate).toLocaleString());
   }, [amount, stats.rate]);
 
-  // Satın Alma Fonksiyonu (userDeposit)
+  // Satın Alma Fonksiyonu (deposit)
   const handleBuy = async () => {
     if (!account || !amount) return;
     setLoading(true);
@@ -104,8 +116,8 @@ const Opened = () => {
       const signer = library.getSigner();
       const contract = new ethers.Contract(PRESALE_ADDRESS, PRESALE_ABI, signer);
 
-      // Kontratında 'userDeposit' fonksiyonu payable ve parametre almıyor (value gönderiliyor)
-      const tx = await contract.userDeposit({
+      // Kontratında 'deposit' fonksiyonu payable ve parametre almıyor (value gönderiliyor)
+      const tx = await contract.deposit({
         value: ethers.utils.parseEther(String(amount))
       });
 

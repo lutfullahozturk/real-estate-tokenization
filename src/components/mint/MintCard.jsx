@@ -2,7 +2,7 @@ import { Fragment, useEffect, useState } from 'react';
 import Grid from '@mui/material/Grid';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import Box from '@mui/material/Box';
+import { Box } from '@mui/material';
 import Slider from '@mui/material/Slider';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';

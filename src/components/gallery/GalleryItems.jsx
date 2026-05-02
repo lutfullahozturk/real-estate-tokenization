@@ -1,5 +1,5 @@
 import { Fragment, useState } from 'react';
-import Box from '@mui/material/Box';
+import { Box } from '@mui/material';
 import Typography from '@mui/material/Typography';
 import Grid from '@mui/material/Grid';
 import Pagination from '@mui/material/TablePagination';

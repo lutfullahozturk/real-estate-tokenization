@@ -19,7 +19,7 @@ import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
-import Box from '@mui/material/Box';
+import { Box } from '@mui/material';
 import Link from '@mui/material/Link';
 import IconButton from '@mui/material/IconButton';
 import MenuItem from '@mui/material/MenuItem';
