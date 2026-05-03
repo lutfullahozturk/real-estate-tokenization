@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
+import { useWeb3React } from '@web3-react/core';
+import { ethers } from 'ethers';
 import Grid from '@mui/material/Grid';
 import Stack from '@mui/material/Stack';
 import Card from '@mui/material/Card';
@@ -9,83 +11,128 @@ import Typography from '@mui/material/Typography';
 import { Box } from '@mui/material';
 import Button from '@mui/material/Button';
 import InputAdornment from '@mui/material/InputAdornment';
+import TierSelector from './TierSelector'; // Hazırladığımız bileşeni import ediyoruz
 
-const stakingPoolData = [
-  { label: 'APR', value: '0.000%' },
-  { label: 'Wallet Balance', value: '0.0 $' },
-  { label: 'Staked', value: '0.0 $' },
-  { label: 'Earned', value: '0.0000 $' },
-];
+const CardLabel = ({ text }) => (
+  <Typography color="text.secondary" sx={{ fontWeight: 500, fontSize: '0.9rem' }} variant="body1">
+    {text}
+  </Typography>
+);
 
-const CardLabel = ({ text }) => {
-  return (
-    <Typography color="text.secondary" sx={{ fontWeight: 500 }} variant="body1" display="block">
-      {text}
-    </Typography>
-  );
-};
+const CardValue = ({ text, color = "text.primary" }) => (
+  <Typography sx={{ fontWeight: 600, textAlign: 'right', color: color }}>
+    {text}
+  </Typography>
+);
 
-const CardValue = ({ text }) => {
-  return (
-    <Typography color="text.primary" sx={{ fontWeight: 500, textAlign: 'right' }}>
-      {text}
-    </Typography>
-  );
-};
-
-const TokenPools = () => {
+const TokenPools = ({ ethBalance, onStake, onApprove, allowance }) => {
+  const { active } = useWeb3React();
   const [amountToStake, setAmountToStake] = useState('');
+  const [selectedTier, setSelectedTier] = useState(null);
+
+  // Allowance kontrolü: Harcama izni girilen miktardan az mı?
+  const needsApproval = useMemo(() => {
+    if (!amountToStake || allowance === undefined) return true;
+    try {
+      const amountWei = ethers.utils.parseEther(amountToStake);
+      return allowance.lt(amountWei);
+    } catch {
+      return true;
+    }
+  }, [amountToStake, allowance]);
+
+  const handleAction = () => {
+    if (needsApproval) {
+      onApprove();
+    } else {
+      onStake(amountToStake, selectedTier.seconds);
+    }
+  };
 
   return (
     <Grid container spacing={0} justifyContent="center">
-      <Grid item xs={12} md={5}>
+      <Grid item xs={12}>
         <Card
           elevation={0}
           sx={{
-            borderRadius: 10,
+            borderRadius: 4,
             p: 1,
-            boxShadow: '0 2px 16px rgb(53 69 89 / 5%)',
+            background: 'rgba(255, 255, 255, 0.02)',
+            border: '1px solid rgba(123, 97, 255, 0.1)',
+            backdropFilter: 'blur(10px)',
           }}
         >
           <CardContent>
             <Typography
               color="text.primary"
-              sx={{ fontWeight: 'bold', mb: 4, textAlign: 'center' }}
+              sx={{ fontWeight: 'bold', mb: 3, fontFamily: 'Bebas Neue', letterSpacing: '0.05em' }}
               variant="h5"
             >
-              staking pool
+              DEPOSIT TOKENS
             </Typography>
-            {stakingPoolData.map((item, i) => (
-              <Stack
-                direction="row"
-                justifyContent="space-between"
-                alignItems="center"
-                mb={1}
-                key={i}
-              >
-                <CardLabel text={item.label} />
-                <CardValue text={item.value} />
+
+            <Stack spacing={2} mb={3}>
+              <Stack direction="row" justifyContent="space-between">
+                <CardLabel text="Wallet Balance" />
+                <CardValue text={`${ethBalance || '0.0'} VTX`} />
               </Stack>
-            ))}
-            <Box mt={3}>
+              <Stack direction="row" justifyContent="space-between">
+                <CardLabel text="Selected Tier APY" />
+                <CardValue 
+                  text={selectedTier ? selectedTier.apy : 'Select a tier'} 
+                  color={selectedTier ? selectedTier.color : 'text.secondary'}
+                />
+              </Stack>
+            </Stack>
+
+            {/* Tier Seçimi */}
+            <TierSelector 
+              selectedTier={selectedTier} 
+              onSelect={setSelectedTier} 
+            />
+
+            <Box mt={4}>
               <TextField
                 type="number"
                 id="amount-to-stake"
                 label="Amount to stake"
-                variant="standard"
+                variant="outlined"
                 fullWidth
                 value={amountToStake}
                 onChange={(e) => setAmountToStake(e.target.value)}
+                sx={{
+                  '& .MuiOutlinedInput-root': {
+                    color: 'white',
+                    '& fieldset': { borderColor: 'rgba(255,255,255,0.1)' },
+                    '&:hover fieldset': { borderColor: 'var(--violet)' },
+                  },
+                  '& .MuiInputLabel-root': { color: 'var(--muted)' }
+                }}
                 InputProps={{
-                  startAdornment: <InputAdornment position="start">$</InputAdornment>,
+                  endAdornment: <InputAdornment position="end" sx={{ color: 'var(--dim)' }}>VTX</InputAdornment>,
                   autoComplete: 'off',
                 }}
-                helperText="Maximum amount is 0"
+                helperText={`Available: ${ethBalance || '0.0'} VTX`}
               />
             </Box>
           </CardContent>
-          <CardActions>
-            <Button fullWidth>Stake</Button>
+
+          <CardActions sx={{ px: 2, pb: 2 }}>
+            <Button 
+              fullWidth 
+              variant="contained"
+              disabled={!active || !amountToStake || !selectedTier || parseFloat(amountToStake) <= 0}
+              onClick={handleAction}
+              sx={{
+                py: 1.5,
+                background: needsApproval ? 'var(--cyan)' : 'var(--violet)',
+                fontFamily: 'Bebas Neue',
+                fontSize: '1.2rem',
+                '&:hover': { background: 'var(--violet)', opacity: 0.9 }
+              }}
+            >
+              {!active ? "CONNECT WALLET" : needsApproval ? "APPROVE VTX" : "STAKE NOW"}
+            </Button>
           </CardActions>
         </Card>
       </Grid>
